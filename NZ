@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小新紐西蘭大冒險 - 行程助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Vue.Draggable/4.1.0/vuedraggable.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        body {
+            background-color: #0B0E14; /* 星空底色延伸 */
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .crayon-font { font-family: 'ZCOOL+KuaiLe', cursive; }
+
+        /* 頂部圓弧效果 */
+        .header-banner {
+            height: 250px;
+            background: url('XXX') no-repeat center center;
+            background-size: cover;
+            position: relative;
+        }
+
+        .content-wrapper {
+            background: #0B0E14;
+            border-top-left-radius: 40px;
+            border-top-right-radius: 40px;
+            margin-top: -40px; /* 負邊距重疊 */
+            position: relative;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 導航 Tabs 浮動效果 */
+        .tabs-container {
+            position: absolute;
+            top: -60px;
+            right: 20px;
+            display: flex;
+            gap: 12px;
+        }
+
+        .tab-btn {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 10px;
+            border-radius: 50%;
+            border: 2px solid #FFD700;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: #FFD700;
+            transform: scale(1.1);
+        }
+
+        /* 日期橫向捲軸 */
+        .date-scroll {
+            display: flex;
+            overflow-x: auto;
+            gap: 15px;
+            padding: 10px 0;
+            scrollbar-width: none;
+        }
+        .date-scroll::-webkit-scrollbar { display: none; }
+
+        .date-item {
+            flex: 0 0 60px;
+            text-align: center;
+            padding: 10px;
+            border-radius: 15px;
+            background: #1A1F2B;
+        }
+
+        .date-item.active {
+            background: #E60012; /* 蠟筆小新紅 */
+            border: 2px solid #FFD700;
+        }
+
+        /* 卡片設計 */
+        .itinerary-card {
+            background: #1A1F2B;
+            border-left: 5px solid #FFD700;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        /* 漂浮按鈕 */
+        .fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #FFD700;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="header-banner">
+        <div class="tabs-container">
+            <button @click="currentTab = 'schedule'" :class="['tab-btn', currentTab === 'schedule' ? 'active' : '']">
+                <i data-lucide="map-pin" :color="currentTab === 'schedule' ? '#000' : '#fff'"></i>
+            </button>
+            <button @click="currentTab = 'info'" :class="['tab-btn', currentTab === 'info' ? 'active' : '']">
+                <i data-lucide="info" :color="currentTab === 'info' ? '#000' : '#fff'"></i>
+            </button>
+            <button @click="currentTab = 'shop'" :class="['tab-btn', currentTab === 'shop' ? 'active' : '']">
+                <i data-lucide="shopping-basket" :color="currentTab === 'shop' ? '#000' : '#fff'"></i>
+            </button>
+            <button @click="currentTab = 'expense'" :class="['tab-btn', currentTab === 'expense' ? 'active' : '']">
+                <i data-lucide="banknote" :color="currentTab === 'expense' ? '#000' : '#fff'"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="content-wrapper">
+        
+        <div v-if="currentTab === 'schedule'">
+            <div class="flex items-center justify-between bg-blue-900/30 p-4 rounded-2xl mb-4 border border-blue-400/30">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="cloud-sun" class="text-yellow-400"></i>
+                    <div>
+                        <p class="text-sm opacity-80">基督城 天氣</p>
+                        <p class="text-xl font-bold">18°C <span class="text-sm font-normal">體感 16°C</span></p>
+                    </div>
+                </div>
+                <div class="text-right crayon-font text-yellow-200">出發點：Tekapo 1929</div>
+            </div>
+
+            <div class="date-scroll mb-6">
+                <div v-for="d in dates" :key="d.day" 
+                     @click="selectedDate = d.full"
+                     :class="['date-item', selectedDate === d.full ? 'active' : '']">
+                    <div class="text-xs uppercase">{{ d.week }}</div>
+                    <div class="text-xl font-bold">{{ d.day }}</div>
+                </div>
+            </div>
+
+            <draggable v-model="dailyPlans" item-key="id" handle=".drag-handle">
+                <template #item="{element, index}">
+                    <div>
+                        <div v-if="index >= 0" class="flex justify-center my-2 text-gray-400 text-sm items-center gap-2">
+                            <i data-lucide="car" size="16"></i> <span>約 45 分鐘</span>
+                        </div>
+
+                        <div v-if="element.type === 'flight'" class="bg-gradient-to-r from-blue-600 to-indigo-700 p-4 rounded-xl mb-4 shadow-lg border-2 border-white/20">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="bg-yellow-400 text-black px-2 py-0.5 rounded text-xs font-bold">{{element.id}}</span>
+                                <i data-lucide="plane-takeoff" size="18"></i>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">{{element.from}}</p>
+                                    <p class="text-xs opacity-80">{{element.depTime}}</p>
+                                </div>
+                                <div class="flex-1 border-t-2 border-dashed mx-4 relative">
+                                    <i data-lucide="plane" class="absolute -top-3 left-1/2 -translate-x-1/2" size="20"></i>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">{{element.to}}</p>
+                                    <p class="text-xs opacity-80">{{element.arrTime}}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="itinerary-card flex gap-4">
+                            <div class="drag-handle flex items-center">
+                                <i data-lucide="grip-vertical" class="text-gray-600"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex justify-between items-start">
+                                    <h3 class="font-bold text-lg text-yellow-400">{{element.name}}</h3>
+                                    <span class="text-xs bg-gray-700 px-2 py-1 rounded">{{element.category}}</span>
+                                </div>
+                                <div class="mt-2 text-sm text-gray-300 space-y-1">
+                                    <p v-if="element.time"><i data-lucide="clock" class="inline w-3 h-3 mr-1"></i> {{element.time}}</p>
+                                    <p v-if="element.note"><i data-lucide="info" class="inline w-3 h-3 mr-1"></i> {{element.note}}</p>
+                                </div>
+                                <div class="mt-3 flex gap-2">
+                                    <a :href="'https://www.google.com/maps/search/?api=1&query=' + element.name" target="_blank" class="flex-1 bg-blue-600 text-center py-2 rounded-lg text-sm flex justify-center items-center gap-1">
+                                        <i data-lucide="navigation" size="14"></i> 導航
+                                    </a>
+                                    <button @click="editItem(element)" class="px-4 py-2 bg-gray-700 rounded-lg">
+                                        <i data-lucide="edit-3" size="14"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </draggable>
+
+            <div class="fab" @click="showAddModal = true">
+                <i data-lucide="plus" color="#000" size="32"></i>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'info'" class="space-y-6">
+            <h2 class="text-2xl font-bold crayon-font text-yellow-400 mb-4">旅行指南</h2>
+            
+            <div class="bg-gray-800 p-4 rounded-xl border border-yellow-500/30">
+                <h3 class="font-bold mb-3 flex items-center gap-2"><i data-lucide="refresh-cw" size="18"></i> 匯率換算 (NZD to TWD)</h3>
+                <div class="flex items-center gap-4">
+                    <input v-model="nzdAmount" type="number" class="bg-gray-900 border border-gray-700 p-2 rounded w-full" placeholder="紐幣">
+                    <i data-lucide="arrow-right"></i>
+                    <div class="bg-gray-700 p-2 rounded w-full text-center font-bold text-yellow-400">
+                        ${{ (nzdAmount * 19.5).toFixed(0) }} TWD
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 p-4 rounded-xl">
+                <h3 class="font-bold mb-3">🏨 住宿預約</h3>
+                <div class="space-y-3">
+                    <div v-for="hotel in hotels" :key="hotel.name" class="border-b border-gray-700 pb-2">
+                        <p class="font-bold text-yellow-400">{{hotel.name}}</p>
+                        <p class="text-xs text-gray-400">{{hotel.addr}}</p>
+                        <a :href="hotel.link" target="_blank" class="text-blue-400 text-xs underline">查看訂單</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'shop'">
+            <h2 class="text-2xl font-bold crayon-font text-yellow-400 mb-4">購物清單</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div v-for="item in shoppingList" :key="item.id" class="bg-gray-800 rounded-xl overflow-hidden">
+                    <div class="h-32 bg-gray-700 flex items-center justify-center">
+                        <i v-if="!item.img" data-lucide="image" class="text-gray-500"></i>
+                        <img v-else :src="item.img" class="w-full h-full object-cover">
+                    </div>
+                    <div class="p-2 text-sm font-bold text-center">{{item.name}}</div>
+                </div>
+            </div>
+            <div class="fab" @click="addShopItem">
+                <i data-lucide="plus" color="#000" size="32"></i>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'expense'">
+            <div class="bg-gradient-to-br from-yellow-500 to-orange-600 p-6 rounded-3xl mb-6 text-black shadow-xl">
+                <p class="opacity-80 font-bold uppercase tracking-wider text-xs">Total Expenses</p>
+                <h2 class="text-4xl font-black">$ 2,450 <span class="text-sm">NZD</span></h2>
+            </div>
+            
+            <div class="space-y-3">
+                <div v-for="exp in expenses" :key="exp.id" class="bg-gray-800 p-4 rounded-xl flex justify-between items-center border border-gray-700">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-gray-700 rounded-lg">
+                            <i :data-lucide="getExpIcon(exp.category)" size="18"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold">{{exp.name}}</p>
+                            <p class="text-xs text-gray-500">{{exp.date}} | {{exp.pay}}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-yellow-400">${{exp.amount}}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="fab">
+                <i data-lucide="plus" color="#000" size="32"></i>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, onMounted, watch } = Vue;
+
+    createApp({
+        components: {
+            'draggable': window.vuedraggable
+        },
+        setup() {
+            const currentTab = ref('schedule');
+            const selectedDate = ref('Mar 26');
+            const nzdAmount = ref(0);
+
+            const dates = [
+                { week: 'Wed', day: '25', full: 'Mar 25' },
+                { week: 'Thu', day: '26', full: 'Mar 26' },
+                { week: 'Fri', day: '27', full: 'Mar 27' },
+                { week: 'Sat', day: '28', full: 'Mar 28' },
+                { week: 'Sun', day: '29', full: 'Mar 29' },
+                { week: 'Mon', day: '30', full: 'Mar 30' },
+            ];
+
+            const dailyPlans = ref([
+                { id: 'CX443', type: 'flight', from: 'TPE', to: 'HKG', depTime: '15:50', arrTime: '18:00', category: '航班' },
+                { id: 1, name: 'Fairlie Bakehouse', category: '美食', time: '15:20', note: '必吃鮭魚派!', type: 'spot' },
+                { id: 2, name: '牧羊人教堂', category: '景點', time: '16:00', note: '觀星聖地', type: 'spot' },
+            ]);
+
+            const hotels = [
+                { name: 'Tekapo1929 - Braemar', addr: 'Lake Tekapo, NZ', link: 'https://airbnb.com/...' },
+                { name: '全景之地酒店', addr: 'Mount Cook, NZ', link: '#' }
+            ];
+
+            const shoppingList = ref([
+                { id: 1, name: '麥蘆卡蜂蜜', img: '' },
+                { id: 2, name: '羊毛脂乳液', img: '' }
+            ]);
+
+            const expenses = ref([
+                { id: 1, category: 'food', name: '鮭魚派', amount: 15, date: '3/26', pay: '現金' },
+                { id: 2, category: 'transport', name: '租車加錢', amount: 120, date: '3/26', pay: '信用卡' },
+            ]);
+
+            const getExpIcon = (cat) => {
+                const icons = { food: 'utensils', transport: 'car', lodging: 'home', shopping: 'shopping-bag' };
+                return icons[cat] || 'more-horizontal';
+            };
+
+            onMounted(() => {
+                lucide.createIcons();
+            });
+
+            // 當 Tab 切換後重新渲染 Icon
+            watch(currentTab, () => {
+                setTimeout(() => lucide.createIcons(), 10);
+            });
+
+            return {
+                currentTab, selectedDate, dates, dailyPlans, hotels, 
+                shoppingList, expenses, nzdAmount, getExpIcon
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
